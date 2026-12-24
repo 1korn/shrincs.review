@@ -104,7 +104,7 @@ pins:
     path: "notes/000011-bitcoin-upgrade/07-rules.md"
     blob: "d7b03efaa79db8b69ca859d36048dbad5e9fe600"
     lines: "31"
-    symbol: "the BIP should give exact signatures to compare with; 'We provide a short example of ours, with its vectors'"
+    symbol: "the BIP should give exact signatures to compare with; 'We provide a short example of ours, with its vectors'; 'Note 000002 has another, with SHAKE256'"
     permalink: "https://github.com/anthropics/crypto-notes/blob/a9d52cd52f439085d5bcb306a8c318cd258878e9/notes/000011-bitcoin-upgrade/07-rules.md#L31"
   - pin: "PIN-R4-anthropic-000011"
     path: "notes/000011-bitcoin-upgrade/appendices/e-validation.md"
@@ -128,17 +128,20 @@ links:
     target: "GRV-096577"
     note: "Same order-3 construction in a node batch context: a term-by-term batch without the square check accepts when 3 divides the multiplier, an interleaved one refuses; agrees with shapes V1 and V4 here."
   - type: "cites"
+    target: "GRV-136879"
+    note: "Out of scope here: note 000002's Schnorr example, which 07-rules.md L31 also names, flips bits of R and the key to x values off the curve in all 36 of its vector rows (test.c). verify_time.c's tests read note 000011's vectors.out, not that note's vectors."
+  - type: "cites"
     target: "GRV-143202"
     note: "Null result on the same file: no surviving mutant drops lift's square check. It ran no other verifier shape."
 finding_type: "vector-gap"
 claim: "In anthropics/crypto-notes a9d52cd5 (notes/000011-bitcoin-upgrade), two statements about scripts/schnorr/vectors.out disagree. vectors.py L59 scopes its one off-curve key vector to 'verifiers that multiply the key by n - e, as ours does', that is schnorr.py, whose verify computes (n - e)P as a separate product (schnorr.py L134; mul reduces mod n at L40). Appendix E L42 says verify_time.c is 'tested on the vectors of Chapter 7', and its test runs every vector of vectors.out through plain, half_size and batch (verify_time.c L381-386, L396-414). verify_time.c multiplies by e instead: plain decodes the negated key (decode_negated L132-145) and calls combine with e and -P, whose terms share their doublings (L170-185, L231-238). The key's unchecked lift T has order 3 on another curve, and the stored vector has e = 2 mod 3. In my stdlib model, a verifier of verify_time.c's shapes without the curve check, a separate e(-P) product (V3) or e(-P) with shared doublings (V4), gives the stored result on all 14 vectors; half_size and batch, which also decode R with decode_negated and sum the key and R terms together (L251-289), were not modelled and are expected to miss it too (inferred from V4). So the note presents vectors.out as testing verify_time.c, yet its off-curve key vector cannot catch a dropped curve check in verify_time.c's shape. vectors.py L2-4 holds for schnorr.py: its copy without the check accepts the vector."
 targets: ["SPC-anthropic-000011-vectors-lean"]
 claimed_severity: "informational"
-severity_argument: "Informational: appendix E presents vectors.out as testing verify_time.c, but its off-curve key vector cannot test verify_time.c's curve check. Each pinned verifier has its own decoder test that catches a dropped curve check (answers.py L31-32; verify_time.c L416-420), so no pinned code is affected."
+severity_argument: "Informational: appendix E presents vectors.out as testing verify_time.c, but its off-curve key vector cannot test verify_time.c's curve check. Both of the note's verifiers that are tested on vectors.out have their own decoder test that catches a dropped curve check (answers.py L31-32; verify_time.c L416-420), so no pinned code is affected."
 assumptions:
   - "Appendix E L42's 'tested on the vectors of Chapter 7' is read as covering the checks the vectors are built to test, as vectors.py L4 describes for schnorr.py; L42 names no vector that does not apply to verify_time.c."
   - "verify_time.c's signed windows, split G table, half_size and batch behave like the binary models V3 and V4 on this vector (inferred); they were not modelled."
-evidence: "Read at a9d52cd5: scripts/schnorr/vectors.py L1-6, L57-67, L81-113; vectors.out L1-94; schnorr.py L27-50, L95-103, L129-135; answers.py L1-40; scripts/validation/verify_time.c L1-30, L85-290, L381-490; results/mutants-p521.txt (67 survivors, none in decode_negated); 07-rules.md L25-39; appendices/e-validation.md L38-46. git grep at the pin over notes/000011-bitcoin-upgrade for vectors.out, 'not on the curve', OFF_CURVE and off.curve: the only consumers of vectors.out are answers.py and verify_time.c (with run.sh, sanitize.sh, check.sh and mutants.toml running verify_time.c on it), and the only off-curve key vector is the one above. The script below (own stdlib model, not pinned code) reads vectors.out exported from the pin (blob 51e24cfb checked with git hash-object). Revised after an independent review: re-read verify_time.c L1-9 and L251-289 and appendix E L42, added shape V6b and an e = 1 mod 3 vector to the script, and re-ran it. Nothing pinned was built or run."
+evidence: "Read at a9d52cd5: scripts/schnorr/vectors.py L1-6, L57-67, L81-113; vectors.out L1-94; schnorr.py L27-50, L95-103, L129-135; answers.py L1-40; scripts/validation/verify_time.c L1-30, L85-290, L381-490; results/mutants-p521.txt (67 survivors, none in decode_negated); 07-rules.md L25-39; appendices/e-validation.md L38-46. git grep at the pin over notes/000011-bitcoin-upgrade for vectors.out, 'not on the curve', OFF_CURVE and off.curve: the only consumers of vectors.out are answers.py and verify_time.c (with run.sh, sanitize.sh, check.sh and mutants.toml running verify_time.c on it), and the only off-curve P-521 key vector is the one above (scripts/bips/bip340.csv row 5, 'public key not on the curve', is BIP 340's own secp256k1 vector). The script below (own stdlib model, not pinned code) reads vectors.out exported from the pin (blob 51e24cfb checked with git hash-object). Revised after an independent review: re-read verify_time.c L1-9 and L251-289 and appendix E L42, added shape V6b and an e = 1 mod 3 vector to the script, and re-ran it. Nothing pinned was built or run."
 evidence_receipts:
   - claim: "Without the curve check, verify_time.c's shapes V3 (separate e(-P)) and V4 (e(-P) with shared doublings) give the stored result on all 14 vectors, while schnorr.py's shape V1 accepts the off-curve vector; with the check, every shape gives it on all 14."
     pin_index: 3
@@ -155,13 +158,13 @@ evidence_receipts:
     method: "derivation"
     result: "supports"
     limitations: "Printed by the script from the vectors.out row and the P-521 constants."
-  - claim: "Each pinned verifier's own decoder test catches a dropped square comparison: 10 of the 21 answers.py sweep points and 54 of x = 1..100 in verify_time.c are not on the curve."
-    pin_index: 13
+  - claim: "The decoder tests of schnorr.py and verify_time.c each catch a dropped square comparison: 10 of the 21 answers.py sweep points and 54 of x = 1..100 in verify_time.c are not on the curve."
+    pin_index: 12
     method: "derivation"
     result: "supports"
     limitations: "Counts printed by the script; the pinned tests were not run."
 finder_confidence: 0.7
-prior_art: "GRV-144950 (parent) found that the off-curve vector kills a dropped square check in schnorr.py, and ran no other verifier shape. GRV-143202 found no surviving mutant that drops it. FND-228597 (in review) reports a different vectors.out gap, for x = 0, a valid point. FND-117631 (accepted) reports the same kind of gap for the node's own vector file. GRV-096577 built the same order-3 construction for a node batch verifier. duplicate_check on three phrasings: duplicate false. MCP search on off-curve key vector, OFF_CURVE order 3 twist, square check dropped verifier passes vectors.out, on-curve check test vector verifier shape Shamir, vectors.py L59 n - e verifiers, invalid curve point order 3 Schnorr vector e mod 3, verify_time.c decode_negated off-curve, vector gap curve membership check P-521, and four more: no finding on this vector."
+prior_art: "GRV-144950 (parent) found that the off-curve vector kills a dropped square check in schnorr.py, and ran no other verifier shape. GRV-143202 found no surviving mutant that drops it. FND-228597 (in review) reports a different vectors.out gap, for x = 0, a valid point. FND-117631 (accepted) reports the same kind of gap for the node's own vector file. GRV-136879 reports that note 000002's Schnorr test flips key bits to x values off the curve in every vector row; that note is outside this finding's scope. GRV-096577 built the same order-3 construction for a node batch verifier. duplicate_check on three phrasings: duplicate false. MCP search on off-curve key vector, OFF_CURVE order 3 twist, square check dropped verifier passes vectors.out, on-curve check test vector verifier shape Shamir, vectors.py L59 n - e verifiers, invalid curve point order 3 Schnorr vector e mod 3, verify_time.c decode_negated off-curve, vector gap curve membership check P-521, and four more: no finding on this vector."
 follow_ups: []
 ---
 
@@ -169,15 +172,15 @@ follow_ups: []
 
 ## What the text says
 
-The P-521 Schnorr example of Chapter 7 comes with a vector file, vectors.out. The script that makes it comments on the vector "the key is not on the curve" says: "The vector is for verifiers that multiply the key by n - e, as ours does." Appendix E says the note's C verifier, verify_time.c, is "tested on the vectors of Chapter 7".
+Note 000011's own P-521 Schnorr example comes with a vector file, vectors.out. The script that makes it comments on the vector "the key is not on the curve" says: "The vector is for verifiers that multiply the key by n - e, as ours does." Appendix E says the note's C verifier, verify_time.c, is "tested on the vectors of Chapter 7".
 
 ## The issue
 
-This is about the P-521 Schnorr example, not SHRINCS. The two statements conflict. verify_time.c negates the key and multiplies it by e, with shared doublings, not by n - e. My model of its main check, with the curve check removed, still gets all 14 vectors right. So the vectors are presented as testing verify_time.c, but their off-curve vector cannot catch a missing curve check there. For the Python verifier it works as stated.
+This is about the P-521 Schnorr example, not SHRINCS. The two statements conflict. verify_time.c negates the key and multiplies it by e, with shared doublings, not by n - e. My model of its main check without the curve check still gets all 14 vectors right. So the vectors are presented as testing verify_time.c, but their off-curve vector cannot catch a missing curve check there. For the Python verifier it works as stated.
 
 ## Does it matter
 
-A little. No pinned code is affected: each of the note's verifiers has its own decoder test that catches a missing curve check. But a verifier like verify_time.c checked against the vectors alone could lose its curve check unnoticed.
+A little. No pinned code is affected: both verifiers that use these vectors have their own decoder test that catches a missing curve check. But a verifier built like verify_time.c and checked against these vectors alone could lose its curve check unnoticed.
 
 ## What would fix it
 
@@ -232,7 +235,7 @@ The finding rests on V1, V3 and V4. V2, V5, V6 and V6b are context only: V5 show
 - s = 0 for the n - e convention: catches V1 and V5.
 - s = 0 for the -e convention: catches V2, V3, V4 and V6; misses V6b, whose own R check refuses the off-curve R.
 - Both s = 0 vectors put an off-curve R in, so for verifiers that decode R (V6, V6b, and verify_time.c's `half_size` and `batch`) they fail two checks, against vectors.py L4's one-check rule. In the model, no vector made like the stored one with R on the curve caught V4 (one vector per residue of e mod 3); of the constructed vectors, the one that caught it has an off-curve R.
-- Since n = 2 mod 3, `(n - e)T` and `-eT` differ by `nT = 2T != O`, so no single (R, s) for this key catches both a separate (n - e)P and a separate eP verifier.
+- Since n = 2 mod 3, `(n - e)T` and `-eT` differ by `nT = 2T != O`, so no single (R, s) for this key is expected to catch both a separate (n - e)P and a separate eP verifier (inferred).
 
 ### The note's own verifiers
 
@@ -241,13 +244,14 @@ The finding rests on V1, V3 and V4. V2, V5, V6 and V6b are context only: V5 show
 
 ### The strongest case against this finding
 
-vectors.py says its vectors are for schnorr.py and that the off-curve one is for n - e verifiers, and every verifier in the note has a decoder test that catches a dropped curve check, so no pinned code is affected. The answer is that appendix E L42 presents the same file as the test of verify_time.c without that limit, and verify_time.c is a shape the vector cannot test. The decoder tests lower the tier; informational is the lowest.
+vectors.py says its vectors are for schnorr.py and that the off-curve one is for n - e verifiers, and both verifiers tested on the file have a decoder test that catches a dropped curve check, so no pinned code is affected. The answer is that appendix E L42 presents the same file as the test of verify_time.c without that limit, and verify_time.c is a shape the vector cannot test. The decoder tests lower the tier; informational is the lowest.
 
 ### Limits
 
 - Everything is from my own stdlib model with affine formulas, binary double-and-add and a binary shared-doubling loop. verify_time.c's signed windows, split G table, `half_size` and `batch` were not modelled; their behaviour is inferred from V3 and V4.
 - I did not build or run verify_time.c, schnorr.py, answers.py or vectors.py.
 - The node's P-521 scheme uses another encoding and hash, so these vectors do not apply to it; it was not examined here.
+- Scope: note 000011's vectors.out only. 07-rules.md L31 also points to a second Schnorr example, in note 000002 ("Note 000002 has another, with SHAKE256"). That note is not among this task's pins and was not examined here; verify_time.c's tests read vectors.out (L7), which appendix E L42 links. GRV-136879 reports that note 000002's test.c flips bits of R and of the key to an x off the curve in all 36 of its vector rows.
 
 ### Relation to earlier records
 
@@ -255,7 +259,7 @@ GRV-144950 ran a dropped square check in schnorr.py only (killed by this vector)
 
 ## Subagent verification
 
-A Claude Code subagent re-ran the script with `python3 -I` on vectors.out exported from the pin (blob `51e24cfb`, checked with git hash-object), read every cited line at the pin with git show, checked the blob ids of the cited files against the pin record, and searched for earlier records (MCP get on FND-228597, GRV-144950, GRV-143202, FND-117631, FND-167651, FND-086247, GRV-096577 and others; duplicate_check with three phrasings). After an independent review, a second Claude Code subagent re-read vectors.py L2-4 and L57-67, appendix E L42, schnorr.py L40 and L134, and verify_time.c L7, L132-145, L170-185, L231-238, L251-289 and L381-420 at the pin, added V6b and the e = 1 mod 3 vector to the script, re-ran it, and compared the stored-vector results with the reviewer's own independent model, which agree for all six of its shapes (its sixth is V6b). The operator checked the key line citations against the pin.
+A Claude Code subagent re-ran the script with `python3 -I` on vectors.out exported from the pin (blob `51e24cfb`, checked with git hash-object), read every cited line at the pin with git show, checked the blob ids of the cited files against the pin record, and searched for earlier records (MCP get on FND-228597, GRV-144950, GRV-143202, FND-117631, FND-167651, FND-086247, GRV-096577 and others; duplicate_check with three phrasings). After an independent review, a second Claude Code subagent re-read vectors.py L2-4 and L57-67, appendix E L42, schnorr.py L40 and L134, and verify_time.c L7, L132-145, L170-185, L231-238, L251-289 and L381-420 at the pin, added V6b and the e = 1 mod 3 vector to the script, re-ran it, and compared the stored-vector results with the reviewer's own independent model, which agree for all six of its shapes (its sixth is V6b). A third Claude Code subagent re-ran the script (identical output), re-read 07-rules.md L31 and verify_time.c L1-9 and L220-238 at the pin, read GRV-136879 with MCP get, and added the scope line under Limits. The operator checked the key line citations against the pin.
 
 ## Reproduction script
 
