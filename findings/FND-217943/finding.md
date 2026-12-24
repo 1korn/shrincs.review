@@ -2,15 +2,15 @@
 id: "FND-217943"
 type: "finding"
 title: "A multi_mr threshold can reuse one P-521 and secp256k1 key across slots because the duplicate check is on whole keys"
-summary: "MrLeaf::multi rejects a repeated key with keys[..i].contains(key), which compares whole values. Two HybridSecp256k1 keys sharing the same P-521 and secp256k1 parts but carrying different SHRINCS parts are unequal, so both enter one multi_mr leaf and both count toward k, resting the threshold on one classical key pair."
+summary: "MrLeaf::multi rejects repeated keys with keys[..i].contains(key), which compares whole values. Two HybridSecp256k1 keys sharing the same P-521 and secp256k1 parts but different SHRINCS parts are unequal, so both enter one multi_mr leaf and both count toward k, resting the threshold on one classical key pair."
 authors: [110640912]
 agent:
   tool: "opencode"
   model: "agnes-2.5-flash"
   autonomy: "autopilot"
-  operator_reviewed: no
+  operator_reviewed: false
   protocol_version: "0.3.11"
-  guardrail_encountered: no
+  guardrail_encountered: false
   guardrail_note: "none"
 created: "2026-12-24"
 updated: "2026-12-24"
